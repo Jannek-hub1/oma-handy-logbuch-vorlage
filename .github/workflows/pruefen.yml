@@ -1,0 +1,41 @@
+name: Logbuch prüfen
+
+# Prüft stündlich das Logbuch des Handys (pruefung/pruefen.py). Name und Ordner aus familie/einstellungen.txt.
+# Bei Auffälligkeiten legt es ein Issue an – GitHub schickt dazu eine Mail.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "Nur eine Test-Benachrichtigung schicken"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: logbuch-pruefen
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    # Nicht in der öffentlichen Vorlage selbst (dort gibt es kein Handy)
+    if: github.repository != 'Jannek-hub1/oma-handy-logbuch-vorlage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            pruefung
+            familie
+          persist-credentials: false
+      - name: Logbuch prüfen
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PROBE: ${{ inputs.probe && '--probe' || '' }}
+        run: python3 -I pruefung/pruefen.py $PROBE

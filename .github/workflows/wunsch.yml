@@ -1,0 +1,42 @@
+name: Neuer Wunsch
+
+# Die Familien-App legt Wünsche und Probleme als neue Datei in wuensche/ ab.
+# Dafür ein Issue anlegen und gleich wieder schließen – GitHub schickt dazu eine Mail (wie bericht.yml).
+# Nur bei NEUEN Dateien, nicht bei Antworten oder „erledigt“.
+on:
+  push:
+    branches: [main]
+    paths: ["wuensche/*.md"]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  mail:
+    # Nicht beim allerersten Push (nichts zum Vergleichen) und nicht in der öffentlichen Vorlage
+    if: github.event.before != '0000000000000000000000000000000000000000' && github.repository != 'Jannek-hub1/oma-handy-logbuch-vorlage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Mail über ein Issue auslösen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          STAND: ${{ github.sha }}
+          VORHER: ${{ github.event.before }}
+          BESITZER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh label create wunsch --color a2eeef --description "Aus der Familien-App" 2>/dev/null || true
+          gh api "repos/$GH_REPO/compare/$VORHER...$STAND" --jq '.files[] | select(.status == "added") | .filename' \
+            | { grep -E '^wuensche/[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}_[a-z0-9]+\.md$' || true; } \
+            | while read -r datei; do
+                inhalt=$(gh api -H "Accept: application/vnd.github.raw+json" "repos/$GH_REPO/contents/$datei?ref=$STAND" </dev/null)
+                art=$(printf '%s\n' "$inhalt" | sed -n 's/^Art: //p' | head -n 1 | grep -xE 'Wunsch|Problem' || echo Eintrag)
+                # Eingerückt = Codeblock: So kann der Text niemanden erwähnen und nichts formatieren.
+                url=$({ printf '@%s\n\nNeu in der Familien-App:\n\n' "$BESITZER"; printf '%s\n' "$inhalt" | sed 's/^/    /'; } \
+                  | gh issue create --title "Familien-App: $art" --label wunsch --body-file -)
+                gh issue close "$url" </dev/null
+                echo "$url"
+              done

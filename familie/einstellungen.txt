@@ -1,0 +1,6 @@
+# Für wen ist das Handy? Liest die Familien-App (Einstellungen → „Für wen ist das Handy?“).
+# pronomen: sie oder er. helfer: wer sich um das Handy kümmert. ueber: kurz zur Person, für den Assistenten (freiwillig).
+name: Oma
+pronomen: sie
+helfer:
+ueber:
